@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>VayuSense - Health AI Insights</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #0f172a; color: white; overflow-x: hidden; }
+        .nature-bg { position: fixed; inset: 0; z-index: 0; background: url('https://images.unsplash.com/photo-1532187863486-abf9d39d99c5?q=80&w=2070&auto=format&fit=crop') center/cover; opacity: 0.15; }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+    <div class="nature-bg"></div>
+    <div class="relative z-10 max-w-6xl mx-auto">
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-3xl font-black italic">VayuSense <span class="text-emerald-400">HealthAI</span></h1>
+                <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Biometric Analysis</p>
+            </div>
+            <a href="/" class="px-6 py-3 bg-white/10 hover:bg-white/20 rounded-2xl font-bold transition-all border border-white/10 flex items-center gap-2">
+                <i class="fa-solid fa-arrow-left"></i> Dashboard
+            </a>
+        </header>
+
+        <div id="status-card" class="glass p-8 rounded-[2.5rem] mb-8 border-l-8 border-emerald-500">
+            <h2 class="text-5xl font-black mb-2" id="aqi-display">AQI --</h2>
+            <p id="ai-summary" class="text-slate-300 font-medium">Analyzing real-time pollutants...</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="glass p-6 rounded-[2rem]">
+                <h3 class="font-bold text-lg mb-3 text-rose-400">Health Risks</h3>
+                <ul id="risk-list" class="space-y-2 text-sm text-slate-400"></ul>
+            </div>
+            <div class="glass p-6 rounded-[2rem]">
+                <h3 class="font-bold text-lg mb-3 text-emerald-400">Safety Precautions</h3>
+                <div id="precaution-box" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function updateInsights() {
+            const res = await fetch('/api/data');
+            const data = await res.json();
+            if (!res.ok || !data.latest) {
+                document.getElementById('aqi-display').innerText = 'AQI --';
+                document.getElementById('ai-summary').innerText = data.error || 'Unable to load insights right now.';
+                return;
+            }
+
+            const aqi = data.latest.aqi;
+            document.getElementById('aqi-display').innerText = `AQI ${aqi}`;
+            
+            let summary = '';
+            let risks = '';
+            let precautions = '';
+            let border = '#10b981';
+
+            if (aqi <= 50) {
+                summary = 'Air quality is good. Outdoor activities are generally safe.';
+                risks = '<li><i class="fa-solid fa-check text-emerald-400 mr-2"></i> Minimal immediate health risk</li>';
+                precautions = '<div class="p-3 bg-white/5 rounded-xl text-emerald-400 font-bold border border-white/10"><i class="fa-solid fa-person-running mr-2"></i> Enjoy outdoor activity normally</div>';
+            } else if (aqi <= 100) {
+                summary = 'Air quality is moderate. Sensitive individuals should monitor symptoms.';
+                risks = '<li><i class="fa-solid fa-triangle-exclamation text-amber-400 mr-2"></i> Mild irritation possible for sensitive groups</li>';
+                precautions = '<div class="p-3 bg-amber-500/20 rounded-xl text-amber-300 font-bold border border-amber-500/30"><i class="fa-solid fa-house mr-2"></i> Reduce long outdoor exertion if sensitive</div>';
+                border = '#f59e0b';
+            } else if (aqi <= 150) {
+                summary = 'Unhealthy for sensitive groups. Limit prolonged outdoor exposure.';
+                risks = '<li><i class="fa-solid fa-triangle-exclamation text-orange-400 mr-2"></i> Asthma and breathing discomfort risk for vulnerable people</li>';
+                precautions = '<div class="p-3 bg-orange-500/20 rounded-xl text-orange-300 font-bold border border-orange-500/30"><i class="fa-solid fa-mask-face mr-2"></i> Use mask and avoid heavy outdoor activity</div>';
+                border = '#fb923c';
+            } else if (aqi <= 200) {
+                summary = 'Air quality is unhealthy. Health effects may be seen in everyone.';
+                risks = '<li><i class="fa-solid fa-triangle-exclamation text-rose-400 mr-2"></i> Elevated respiratory stress and irritation</li>';
+                precautions = '<div class="p-3 bg-rose-500/20 rounded-xl text-rose-400 font-bold border border-rose-500/30"><i class="fa-solid fa-house mr-2"></i> Stay indoors and use air purification if possible</div>';
+                border = '#f43f5e';
+            } else {
+                summary = 'Very unhealthy to hazardous air quality. Avoid outdoor exposure.';
+                risks = '<li><i class="fa-solid fa-triangle-exclamation text-red-400 mr-2"></i> Serious respiratory and cardiovascular risk</li>';
+                precautions = '<div class="p-3 bg-red-500/20 rounded-xl text-red-400 font-bold border border-red-500/30"><i class="fa-solid fa-house-chimney-window mr-2"></i> Stay indoors, wear N95 if stepping out</div>';
+                border = '#ef4444';
+            }
+            
+            document.getElementById('ai-summary').innerText = summary;
+            document.getElementById('status-card').style.borderColor = border;
+            document.getElementById('risk-list').innerHTML = risks;
+            document.getElementById('precaution-box').innerHTML = precautions;
+        }
+        updateInsights();
+    </script>
+</body>
+</html>

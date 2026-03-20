@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VayuSense AI - Enterprise Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; overflow: hidden; background: #0f172a; }
+        .nature-bg { position: fixed; inset: 0; z-index: 0; background: url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=3840&auto=format&fit=crop') center/cover; opacity: 0.85; animation: cinematicZoom 100s infinite alternate linear; }
+        @keyframes cinematicZoom { from { transform: scale(1); } to { transform: scale(1.1); } }
+        .glass-panel { background: rgba(255, 255, 255, 0.45); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.3); }
+        #map { height: 200px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.5); }
+        #splashScreen { transition: opacity 0.8s ease, visibility 0.8s; }
+        .splash-hidden { opacity: 0; visibility: hidden; }
+        .loader-bar { width: 0%; height: 4px; background: #059669; transition: width 2.5s cubic-bezier(0.1, 0.5, 0.5, 1); }
+    </style>
+</head>
+<body class="h-screen flex p-4 gap-4 relative text-slate-900">
+    
+    <div id="splashScreen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0f172a]">
+        <div class="mb-8 animate-bounce">
+            <div class="w-24 h-24 bg-gradient-to-tr from-cyan-500 to-emerald-500 rounded-3xl flex items-center justify-center shadow-2xl">
+                <i class="fa-solid fa-wind text-white text-5xl"></i>
+            </div>
+        </div>
+        <h1 class="text-4xl font-black text-white mb-2 tracking-tighter">VayuSense <span class="text-emerald-400">AI</span></h1>
+        <p id="loader-text" class="text-slate-400 text-xs tracking-[0.3em] uppercase font-bold mb-6">Connecting Telemetry...</p>
+        <div class="w-64 h-1 bg-white/10 rounded-full overflow-hidden">
+            <div id="loader-bar" class="loader-bar"></div>
+        </div>
+    </div>
+
+    <div class="nature-bg"></div>
+
+    <div class="w-80 glass-panel rounded-[2rem] p-6 flex flex-col gap-5 relative z-10" data-html2canvas-ignore="true">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center text-white"><i class="fa-solid fa-leaf"></i></div>
+            <h1 class="text-xl font-black">VayuSense Pro</h1>
+        </div>
+
+        <nav class="flex flex-col gap-2">
+            <a href="/" class="flex items-center gap-3 p-3 bg-emerald-600 text-white rounded-xl font-bold">
+                <i class="fa-solid fa-chart-pie"></i> Dashboard
+            </a>
+            <a href="/insights" class="flex items-center gap-3 p-3 text-slate-900 hover:bg-white/40 rounded-xl font-bold transition-all">
+                <i class="fa-solid fa-heart-pulse"></i> Health Insights
+            </a>
+        </nav>
+
+        <div class="space-y-4 pt-4 border-t border-black/5">
+            <input type="text" id="citySearch" placeholder="Search City..." onkeypress="handleEnter(event)" class="w-full px-4 py-2.5 bg-white/50 rounded-xl outline-none border border-white/40 font-bold text-sm">
+            <button onclick="getLiveLocation()" id="gpsBtn" class="w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:scale-[1.02] transition-transform shadow-xl flex items-center justify-center gap-2">
+                <i class="fa-solid fa-location-crosshairs"></i> GPS Mode
+            </button>
+        </div>
+
+        <div id="map"></div>
+    </div>
+
+    <div id="reportArea" class="flex-1 overflow-y-auto space-y-6 relative z-10 pr-2">
+        <header class="glass-panel p-6 rounded-[2rem] flex justify-between items-center">
+            <div>
+                <h2 id="display-city" class="text-3xl font-black">Milak, IN</h2>
+                <p class="text-xs font-bold text-black/40 uppercase tracking-widest">Atmospheric Intelligence</p>
+                <p id="data-meta" class="text-[11px] font-semibold text-black/50 mt-1">Source: --</p>
+            </div>
+            <div class="flex gap-3">
+                <select id="timeFilter" onchange="fetchData()" class="bg-white/60 p-3 rounded-xl text-sm font-bold border border-white/40" data-html2canvas-ignore="true">
+                    <option value="7">Last 7 Days</option>
+                    <option value="15">Last 15 Days</option>
+                    <option value="30">Last 30 Days</option>
+                </select>
+                <button onclick="generatePDF()" id="pdfBtn" data-html2canvas-ignore="true" class="bg-rose-500 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:bg-rose-600 transition-all">
+                    <i class="fa-solid fa-file-pdf mr-2"></i> Export
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-4 gap-4">
+            <div class="glass-panel p-5 rounded-3xl"><p class="text-[10px] font-black text-slate-500 uppercase">AQI Index</p><h3 id="aqi-val" class="text-4xl font-black">--</h3></div>
+            <div class="glass-panel p-5 rounded-3xl border-b-4 border-cyan-600"><p class="text-[10px] font-black text-cyan-700 uppercase">PM2.5</p><h3 id="pm25-val" class="text-4xl font-black text-cyan-700">--</h3></div>
+            <div class="glass-panel p-5 rounded-3xl border-b-4 border-amber-500"><p class="text-[10px] font-black text-amber-600 uppercase">CO Level</p><h3 id="co-val" class="text-4xl font-black text-amber-600">--</h3></div>
+            <div class="glass-panel p-5 rounded-3xl border-b-4 border-emerald-600"><p class="text-[10px] font-black text-emerald-700 uppercase">Forecast</p><h3 id="pred-val" class="text-4xl font-black text-emerald-700">--</h3></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-6 pb-6">
+            <div class="glass-panel p-6 rounded-[2rem] h-[320px]"><h4 class="text-xs font-black mb-4 uppercase text-cyan-700">PM2.5 Timeline</h4><div class="h-[220px]"><canvas id="chart1"></canvas></div></div>
+            <div class="glass-panel p-6 rounded-[2rem] h-[320px]"><h4 class="text-xs font-black mb-4 uppercase text-amber-600">CO Volume</h4><div class="h-[220px]"><canvas id="chart2"></canvas></div></div>
+            <div class="glass-panel p-6 rounded-[2rem] h-[320px]"><h4 class="text-xs font-black mb-4 uppercase text-rose-500">Correlation</h4><div class="h-[220px]"><canvas id="chart3"></canvas></div></div>
+            <div class="glass-panel p-6 rounded-[2rem] h-[320px]"><h4 class="text-xs font-black mb-4 uppercase text-emerald-700">Safety Index</h4><div class="h-[220px]"><canvas id="chart4"></canvas></div></div>
+        </div>
+    </div>
+
+    <script>
+        let currentLat = '28.7531', currentLon = '79.1706', currentCity = 'Milak, IN', charts = {};
+
+        // Splash Logic
+        window.addEventListener('load', () => {
+            document.getElementById('loader-bar').style.width = '100%';
+            setTimeout(() => { document.getElementById('splashScreen').classList.add('splash-hidden'); }, 3000);
+        });
+
+        function initMap(lat, lon) {
+            if (window.map) window.map.remove();
+            window.map = L.map('map', {zoomControl: false}).setView([lat, lon], 12);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(window.map);
+            L.marker([lat, lon]).addTo(window.map);
+        }
+
+        async function fetchData() {
+            const days = document.getElementById('timeFilter').value;
+            const res = await fetch(`/api/data?lat=${currentLat}&lon=${currentLon}&days=${days}`);
+            const data = await res.json();
+            if (!res.ok || !data.latest || !data.history) {
+                alert(data.error || 'Unable to load pollution data right now.');
+                return;
+            }
+            
+            document.getElementById('display-city').innerText = currentCity;
+            document.getElementById('aqi-val').innerText = data.latest.aqi;
+            document.getElementById('pm25-val').innerText = data.latest.pm25;
+            document.getElementById('co-val').innerText = data.latest.co;
+            document.getElementById('pred-val').innerText = data.prediction;
+            const meta = data.meta || {};
+            document.getElementById('data-meta').innerText = `Source: ${meta.source || 'OpenWeather'} | Lat: ${meta.lat ?? '--'} | Lon: ${meta.lon ?? '--'}`;
+            
+            updateAllCharts(data);
+            initMap(currentLat, currentLon);
+        }
+
+        function updateAllCharts(data) {
+            const common = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+            if(charts.c1) charts.c1.destroy();
+            charts.c1 = new Chart(document.getElementById('chart1'), { type: 'line', data: { labels: data.history.labels, datasets: [{ data: data.history.pm25, borderColor: '#0891b2', fill: true, backgroundColor: 'rgba(8,145,178,0.1)', tension: 0.4 }] }, options: common });
+            if(charts.c2) charts.c2.destroy();
+            charts.c2 = new Chart(document.getElementById('chart2'), { type: 'bar', data: { labels: data.history.labels, datasets: [{ data: data.history.co, backgroundColor: '#f59e0b' }] }, options: common });
+            if(charts.c3) charts.c3.destroy();
+            charts.c3 = new Chart(document.getElementById('chart3'), { type: 'scatter', data: { datasets: [{ data: data.history.pm25.map((v, i) => ({x: v, y: data.history.co[i]})), backgroundColor: '#e11d48' }] }, options: common });
+            const aqiValue = Number(data.latest.aqi || 0);
+            let safeScore = 2;
+            if (aqiValue <= 50) safeScore = 90;
+            else if (aqiValue <= 100) safeScore = 70;
+            else if (aqiValue <= 150) safeScore = 45;
+            else if (aqiValue <= 200) safeScore = 25;
+            else if (aqiValue <= 300) safeScore = 10;
+            if(charts.c4) charts.c4.destroy();
+            charts.c4 = new Chart(document.getElementById('chart4'), { type: 'doughnut', data: { labels: ['Safe', 'Haz'], datasets: [{ data: [safeScore, 100 - safeScore], backgroundColor: ['#059669', '#e11d48'] }] }, options: { ...common, cutout: '75%' } });
+        }
+
+        function generatePDF() { 
+            const btn = document.getElementById('pdfBtn');
+            const ogHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Exporting...';
+            html2pdf().from(document.getElementById('reportArea')).set({ margin: 0.2, filename: 'VayuSense_Report.pdf', html2canvas: { scale: 2 }, jsPDF: { format: 'a3', orientation: 'landscape' } }).save().then(()=>{ btn.innerHTML = ogHtml; }); 
+        }
+
+        function handleEnter(e) { if(e.key === 'Enter') searchCity(); }
+        async function searchCity() {
+            const q = document.getElementById('citySearch').value;
+            if(!q) return;
+            const res = await fetch(`/api/search_location?q=${q}`);
+            const data = await res.json();
+            if (!res.ok) {
+                alert(data.error || 'City not found.');
+                return;
+            }
+            currentLat = data.lat; currentLon = data.lon; currentCity = data.name;
+            fetchData();
+        }
+
+        // 🌍 REVERSE GEOCODING LOGIC (Get Real City Name)
+        function getLiveLocation() {
+            const btn = document.getElementById('gpsBtn');
+            const ogHtml = btn.innerHTML;
+            
+            if (navigator.geolocation) {
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Locating...';
+                navigator.geolocation.getCurrentPosition(async (p) => {
+                    currentLat = p.coords.latitude; 
+                    currentLon = p.coords.longitude;
+                    
+                    try {
+                        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${currentLat}&lon=${currentLon}`);
+                        const geoData = await response.json();
+                        const address = geoData.address;
+                        const cityName = address.city || address.town || address.village || address.county || "Unknown Zone";
+                        const stateName = address.state || "IN";
+                        currentCity = `${cityName}, ${stateName}`;
+                    } catch (error) {
+                        currentCity = `GPS: ${currentLat.toFixed(2)}, ${currentLon.toFixed(2)}`;
+                    }
+                    
+                    btn.innerHTML = ogHtml;
+                    fetchData();
+                }, (err) => {
+                    btn.innerHTML = ogHtml;
+                    alert("Please allow GPS access in browser settings.");
+                });
+            }
+        }
+
+        window.onload = fetchData;
+    </script>
+</body>
+</html>

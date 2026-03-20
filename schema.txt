@@ -1,0 +1,9 @@
+
+pollution
+| Column Name | Data Type | Description |
+| :--- | :--- | :--- |
+| id | INTEGER (PK) | Unique ID for every entry |
+| aqi | INTEGER | Air Quality Index (1 to 5) |
+| pm25 | REAL | Fine Particulate Matter level |
+| co | REAL | Carbon Monoxide level |
+| timestamp | DATETIME | Time when data was fetched |
